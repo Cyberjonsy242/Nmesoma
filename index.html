@@ -1,0 +1,417 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber AI • by Cyber Jonzy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+        
+        body {
+            font-family: 'Inter', system_ui, sans-serif;
+        }
+        
+        .logo-font {
+            font-family: 'Space Grotesk', 'Inter', sans-serif;
+            font-weight: 600;
+            letter-spacing: -0.025em;
+        }
+
+        .chat-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: #3f3f46 #09090b;
+        }
+
+        .message-bubble {
+            animation: fadeInUp 0.25s ease forwards;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .ai-bubble {
+            background: #18181b;
+            border: 1px solid #27272a;
+        }
+
+        .user-bubble {
+            background: linear-gradient(135deg, #2563eb, #1e40af);
+        }
+
+        .suggestion-chip {
+            transition: all 0.2s cubic-bezier(0.4, 0.0, 0.2, 1);
+        }
+        
+        .suggestion-chip:hover {
+            background-color: #27272a;
+            transform: translateY(-1px);
+        }
+
+        .typing-dot {
+            animation: typingBounce 1.1s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-200">
+    <!-- Top Header -->
+    <div class="border-b border-zinc-800 bg-zinc-900 sticky top-0 z-50">
+        <div class="max-w-[820px] mx-auto px-5 h-14 flex items-center justify-between">
+            <div class="flex items-center gap-x-3">
+                <div class="flex items-center gap-x-2.5">
+                    <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 flex items-center justify-center shadow-inner">
+                        <span class="text-white text-[26px] font-black tracking-[-2px] logo-font">C</span>
+                    </div>
+                    <div>
+                        <span class="text-2xl font-semibold tracking-tight logo-font">Cyber AI</span>
+                    </div>
+                </div>
+                <div class="px-3 py-1 bg-zinc-800 border border-zinc-700 rounded-2xl flex items-center gap-x-1.5 ml-1">
+                    <div class="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></div>
+                    <span class="text-xs font-medium text-emerald-400">Llama 3.1</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-x-3">
+                <div class="hidden sm:flex items-center text-xs px-3 py-1 bg-zinc-800 rounded-2xl text-zinc-400">
+                    <span>by</span>
+                    <span class="ml-1 font-semibold text-blue-400">Cyber Jonzy</span>
+                </div>
+                
+                <button onclick="startNewChat()" 
+                        class="flex items-center gap-x-2 px-4 py-1.5 text-sm hover:bg-zinc-800 active:bg-zinc-950 transition-colors rounded-2xl border border-zinc-700">
+                    <i class="fa-solid fa-plus text-sm"></i>
+                    <span class="font-medium text-xs hidden sm:inline">New chat</span>
+                </button>
+
+                <div class="w-8 h-8 rounded-full overflow-hidden ring-2 ring-zinc-700">
+                    <img src="https://i.pravatar.cc/32?img=28" alt="You" class="w-full h-full object-cover">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Chat Area -->
+    <div class="max-w-[820px] mx-auto px-4 pt-6 pb-4 flex flex-col" style="min-height: calc(100vh - 56px);">
+        
+        <div id="messages" 
+             class="flex-1 overflow-y-auto chat-scroll pb-6 space-y-7 pr-1"
+             style="scroll-behavior: smooth;">
+        </div>
+
+        <div id="suggestions" class="flex flex-wrap gap-2 pb-4 justify-center"></div>
+
+        <div class="sticky bottom-4 z-40">
+            <div class="max-w-[820px] mx-auto">
+                <div class="flex items-end gap-x-3 bg-zinc-900 border border-zinc-700 focus-within:border-blue-600 transition-all rounded-3xl px-5 py-3 shadow-2xl">
+                    
+                    <textarea id="user-input" 
+                              class="flex-1 bg-transparent border-0 focus:ring-0 outline-none resize-none text-[15.5px] placeholder:text-zinc-400 py-1.5 leading-relaxed"
+                              placeholder="Ask Cyber AI anything..."
+                              rows="1"
+                              onkeydown="handleKeyDown(event)"></textarea>
+                    
+                    <button id="send-button" onclick="sendMessage()"
+                            class="flex-shrink-0 w-11 h-11 flex items-center justify-center bg-blue-600 hover:bg-blue-500 active:bg-blue-700 transition-all rounded-2xl shadow-lg">
+                        <i class="fa-solid fa-paper-plane text-white text-xl ml-0.5"></i>
+                    </button>
+                </div>
+                
+                <div class="text-center mt-2.5">
+                    <span class="text-[10px] text-zinc-500">Made by <span class="text-blue-400 font-medium">Cyber Jonzy</span></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let conversationContext = [];
+
+        function setupTextarea() {
+            const textarea = document.getElementById('user-input');
+            textarea.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = Math.min(this.scrollHeight, 160) + 'px';
+            });
+        }
+
+        function handleKeyDown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        function addMessage(text, isUser = false) {
+            const container = document.getElementById('messages');
+            const div = document.createElement('div');
+            div.className = `flex ${isUser ? 'justify-end' : 'justify-start'} message-bubble`;
+            
+            if (isUser) {
+                div.innerHTML = `
+                    <div class="max-w-[78%]">
+                        <div class="user-bubble text-white px-5 py-3.5 rounded-3xl rounded-br-none text-[15.2px] leading-relaxed shadow-md">
+                            ${escapeHtml(text)}
+                        </div>
+                    </div>
+                `;
+            } else {
+                div.innerHTML = `
+                    <div class="flex gap-x-3 max-w-[82%]">
+                        <div class="flex-shrink-0 mt-1">
+                            <div class="w-8 h-8 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 flex items-center justify-center shadow-inner">
+                                <span class="text-white text-sm font-black tracking-tighter">C</span>
+                            </div>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-x-2 mb-1">
+                                <span class="font-semibold text-sm text-zinc-300">Cyber AI</span>
+                            </div>
+                            <div class="ai-bubble px-5 py-3.5 rounded-3xl rounded-bl-none text-[15.2px] leading-relaxed text-zinc-100">
+                                ${escapeHtml(text)}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showTypingIndicator() {
+            const container = document.getElementById('messages');
+            const typing = document.createElement('div');
+            typing.id = 'typing-indicator';
+            typing.className = `flex justify-start message-bubble`;
+            
+            typing.innerHTML = `
+                <div class="flex gap-x-3 max-w-[82%]">
+                    <div class="flex-shrink-0 mt-1">
+                        <div class="w-8 h-8 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 flex items-center justify-center">
+                            <span class="text-white text-sm font-black tracking-tighter">C</span>
+                        </div>
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex items-center gap-x-2 mb-1">
+                            <span class="font-semibold text-sm text-zinc-300">Cyber AI</span>
+                        </div>
+                        <div class="ai-bubble px-5 py-[13px] rounded-3xl rounded-bl-none flex items-center gap-x-2">
+                            <div class="flex gap-x-[4px]">
+                                <div class="typing-dot w-[5px] h-[5px] bg-zinc-400 rounded-full"></div>
+                                <div class="typing-dot w-[5px] h-[5px] bg-zinc-400 rounded-full"></div>
+                                <div class="typing-dot w-[5px] h-[5px] bg-zinc-400 rounded-full"></div>
+                            </div>
+                            <span class="text-xs text-zinc-400 font-medium ml-1">thinking...</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(typing);
+            container.scrollTop = container.scrollHeight;
+            return typing;
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('typing-indicator');
+            if (el) el.remove();
+        }
+
+        // ==================== CHATGPT-STYLE DIRECT RESPONSES ====================
+        function getAIResponse(userMessage) {
+            const msg = userMessage.toLowerCase().trim();
+            conversationContext.push(msg);
+            if (conversationContext.length > 4) conversationContext.shift();
+
+            // === DIRECT GREETINGS ===
+            if (msg.match(/\b(hi|hello|hey|good morning|good afternoon)\b/)) {
+                return "Hello! How can I help you today?";
+            }
+
+            // === WHO CREATED THIS ===
+            if (msg.includes('who created') || msg.includes('who made') || msg.includes('cyber jonzy') || msg.includes('built by')) {
+                return "This Cyber AI demo was created by Cyber Jonzy using only HTML, Tailwind CSS, and JavaScript.";
+            }
+
+            // === TIME ===
+            if (msg.includes('time') || msg.includes('what time')) {
+                const now = new Date();
+                return `Current time: ${now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})} on ${now.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'})}.`;
+            }
+
+            // === JOKES ===
+            if (msg.includes('joke') || msg.includes('funny')) {
+                return "Why do programmers prefer dark mode? Because light attracts bugs.";
+            }
+
+            // === WEATHER ===
+            if (msg.includes('weather')) {
+                return "I don't have access to live weather data in this demo.";
+            }
+
+            // === EXPLAIN / WHAT IS ===
+            if (msg.includes('explain') || msg.includes('what is') || msg.includes('how does')) {
+                return `Here's a clear explanation of "${userMessage}":\n\nThis is a simulated response. In a real system, I would provide accurate information with examples. Would you like a simple breakdown or more details?`;
+            }
+
+            // === CODING HELP ===
+            if (msg.includes('code') || msg.includes('programming') || msg.includes('javascript') || msg.includes('python') || msg.includes('debug')) {
+                return "I can help with coding. Please share the code or describe the problem you're facing.";
+            }
+
+            // === WRITE SOMETHING ===
+            if (msg.includes('write') || msg.includes('poem') || msg.includes('story')) {
+                return "I can help you write that. Tell me the topic, style, and length you want.";
+            }
+
+            // === IDEAS / SUGGESTIONS ===
+            if (msg.includes('idea') || msg.includes('suggest') || msg.includes('brainstorm')) {
+                return "Let's generate some ideas. What's the topic or goal?";
+            }
+
+            // === TRIP / TRAVEL ===
+            if (msg.includes('trip') || msg.includes('travel') || msg.includes('plan a trip')) {
+                return "To help plan your trip, I need a few details:\n• Destination\n• Number of days\n• Budget range\n• Interests (food, sightseeing, adventure, etc.)\n\nReply with those and I'll create an itinerary.";
+            }
+
+            // === REACT / TECH QUESTIONS ===
+            if (msg.includes('react') || msg.includes('hook')) {
+                return "React hooks let you use state and other React features in functional components. The most used ones are useState and useEffect. Want an example?";
+            }
+
+            // === QUESTIONS (straight answer style) ===
+            if (msg.endsWith('?')) {
+                return `Answer to your question:\n\n"${userMessage}"\n\nThis is a direct simulated response. In a full version I would give accurate, up-to-date information with sources if needed. What specific part would you like me to expand on?`;
+            }
+
+            // === DEFAULT DIRECT RESPONSES (ChatGPT style) ===
+            const directResponses = [
+                "Understood. How would you like me to help with that?",
+                "Got it. Do you want a short answer, detailed explanation, or examples?",
+                "I can assist with that. What exactly are you looking for?",
+                "Thanks for the message. Should I explain it, give steps, or brainstorm solutions?",
+                "Ready to help. Tell me what you need — explanation, code, ideas, or something else?"
+            ];
+            
+            return directResponses[Math.floor(Math.random() * directResponses.length)];
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('user-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            addMessage(text, true);
+            input.value = '';
+            input.style.height = 'auto';
+
+            const typing = showTypingIndicator();
+            const delay = 700 + Math.random() * 600;
+
+            setTimeout(() => {
+                removeTypingIndicator();
+                const reply = getAIResponse(text);
+                addMessage(reply, false);
+            }, delay);
+        }
+
+        function setupSuggestions() {
+            const container = document.getElementById('suggestions');
+            container.innerHTML = '';
+
+            const suggestions = [
+                { icon: "fa-plane", text: "Help me plan a trip" },
+                { icon: "fa-code", text: "Explain React hooks" },
+                { icon: "fa-lightbulb", text: "Give me business ideas" },
+                { icon: "fa-book", text: "Write a short poem" }
+            ];
+
+            suggestions.forEach(s => {
+                const chip = document.createElement('div');
+                chip.className = `suggestion-chip flex items-center gap-x-2 px-4 py-2 text-xs bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 rounded-2xl cursor-pointer text-zinc-300`;
+                
+                chip.innerHTML = `
+                    <i class="fa-solid ${s.icon} text-blue-400"></i>
+                    <span class="font-medium">${s.text}</span>
+                `;
+                
+                chip.onclick = () => {
+                    const input = document.getElementById('user-input');
+                    input.value = s.text;
+                    input.focus();
+                    setTimeout(() => sendMessage(), 100);
+                };
+                container.appendChild(chip);
+            });
+        }
+
+        function loadWelcomeMessage() {
+            const container = document.getElementById('messages');
+            container.innerHTML = '';
+
+            const welcome = document.createElement('div');
+            welcome.className = `flex justify-start message-bubble`;
+            welcome.innerHTML = `
+                <div class="flex gap-x-3 max-w-[82%]">
+                    <div class="flex-shrink-0 mt-1">
+                        <div class="w-8 h-8 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 flex items-center justify-center shadow-inner">
+                            <span class="text-white text-sm font-black tracking-tighter">C</span>
+                        </div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-x-2 mb-1">
+                            <span class="font-semibold text-sm text-zinc-300">Cyber AI</span>
+                        </div>
+                        <div class="ai-bubble px-5 py-4 rounded-3xl rounded-bl-none text-[15.2px] leading-relaxed">
+                            <p class="mb-2">Hello! I'm <span class="font-semibold">Cyber AI</span>.</p>
+                            <p class="text-zinc-300">I give direct, straight-to-the-point answers like ChatGPT. Ask me anything.</p>
+                            
+                            <div class="mt-3 pt-3 border-t border-zinc-700 text-xs flex items-center gap-x-1.5 text-blue-400">
+                                <i class="fa-solid fa-robot"></i>
+                                <span class="font-medium">Created by Cyber Jonzy</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(welcome);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function startNewChat() {
+            const container = document.getElementById('messages');
+            container.innerHTML = '';
+            conversationContext = [];
+            loadWelcomeMessage();
+            document.getElementById('suggestions').innerHTML = '';
+            setupSuggestions();
+            setTimeout(() => {
+                document.getElementById('user-input').focus();
+            }, 200);
+        }
+
+        function initialize() {
+            setupTextarea();
+            setupSuggestions();
+            loadWelcomeMessage();
+
+            setTimeout(() => {
+                const input = document.getElementById('user-input');
+                if (input) input.focus();
+            }, 700);
+        }
+
+        window.onload = initialize;
+    </script>
+</body>
+</html>
+```
